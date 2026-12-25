@@ -99,8 +99,12 @@ def test_expiry_boundary_is_strictly_in_the_future(db, monkeypatch):
     monkeypatch.setattr(database_module, "_utcnow", lambda: frozen)
 
     sid = _add(db)
-
-    _set_expiry(db, sid, _iso(frozen))
+    # SQLite uses the wall clock for starts_at, not the frozen Python clock.
+    db.connection.execute(
+        "UPDATE suppressions SET starts_at = ?, expires_at = ? WHERE id = ?",
+        (_sqlite_style(frozen - timedelta(hours=1)), _iso(frozen), sid),
+    )
+    db.connection.commit()
     assert db._is_suppressed("fp-host-1", "fp-host-1", "host-a") is False
 
     _set_expiry(db, sid, _iso(frozen + timedelta(seconds=1)))
